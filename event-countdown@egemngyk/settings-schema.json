@@ -85,6 +85,7 @@
         "bgColor",
         "cardBgColor",
         "textColor",
+        "cardTextColor",
         "accentColor",
         "borderColor"
       ]
@@ -220,7 +221,14 @@
   "textColor": {
     "type": "colorchooser",
     "default": "rgb(236,238,242)",
-    "description": "Text color"
+    "description": "Title text color / Başlık yazı rengi",
+    "tooltip": "Color of the desklet title and subtitle, drawn on the desklet background."
+  },
+  "cardTextColor": {
+    "type": "colorchooser",
+    "default": "rgb(236,238,242)",
+    "description": "Card text color / Kart içi yazı rengi",
+    "tooltip": "Color of the unit and detail labels inside countdown cards, drawn on the card background."
   },
   "opacity": {
     "type": "scale",

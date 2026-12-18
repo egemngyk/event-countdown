@@ -17,7 +17,7 @@ const CFG_KEYS = [
     'displayMode', 'useDecimals',
     'language', 'compact',
     'width', 'height', 'dragResize', 'fontSize', 'uiScale',
-    'bgColor', 'cardBgColor', 'textColor', 'accentColor', 'borderColor',
+    'bgColor', 'cardBgColor', 'textColor', 'cardTextColor', 'accentColor', 'borderColor',
     'opacity', 'deskletFrame', 'borderWidth', 'borderRadius',
     'deskletTitle',
 ];
@@ -411,7 +411,8 @@ MyDesklet.prototype = {
         const accent = this.cfg_accentColor || 'rgb(79,157,222)';
         const cardBg = this.cfg_cardBgColor || 'rgba(255,255,255,0.08)';
         const cardBorder = this.cfg_borderColor || 'rgba(255,255,255,0.12)';
-        const textCol = this.cfg_textColor || 'rgb(236,238,242)';
+        const titleCol = this.cfg_textColor || 'rgb(236,238,242)';
+        const cardTextCol = this.cfg_cardTextColor || 'rgb(236,238,242)';
 
         const now = new Date();
         const target = getTargetDate(
@@ -445,7 +446,7 @@ MyDesklet.prototype = {
             text: titleText,
             style_class: 'event-title'
         });
-        titleLbl.style = 'font-weight:bold; font-size:' + Math.round(fs * 1.15) + 'px; color:' + textCol + ';';
+        titleLbl.style = 'font-weight:bold; font-size:' + Math.round(fs * 1.15) + 'px; color:' + titleCol + ';';
         titleBox.add_actor(titleLbl);
 
         // Target Date subtitle
@@ -459,7 +460,7 @@ MyDesklet.prototype = {
             text: t.targetPrefix + dateStr,
             style_class: 'event-subtitle'
         });
-        subLbl.style = 'font-size:' + Math.round(fs * 0.82) + 'px; opacity:0.75; color:' + textCol + ';';
+        subLbl.style = 'font-size:' + Math.round(fs * 0.82) + 'px; opacity:0.75; color:' + titleCol + ';';
         titleBox.add_actor(subLbl);
 
         headerRow.add_actor(titleBox);
@@ -506,7 +507,7 @@ MyDesklet.prototype = {
         formatBtn.style =
             'font-size:' + Math.round(fs * 0.82) + 'px;' +
             'font-weight:600;' +
-            'color:' + (isDecimal ? accent : textCol) + ';' +
+            'color:' + (isDecimal ? accent : cardTextCol) + ';' +
             'background-color:' + cardBg + ';' +
             'border:1px solid ' + cardBorder + ';' +
             'border-radius:6px;' +
@@ -522,15 +523,15 @@ MyDesklet.prototype = {
 
         // Body: Content based on displayMode
         if (currentMode === 'breakdown') {
-            this._renderBreakdown(info, t, fs, accent, cardBg, cardBorder, textCol, compact);
+            this._renderBreakdown(info, t, fs, accent, cardBg, cardBorder, cardTextCol, compact);
         } else {
-            this._renderSingleUnit(currentMode, info, t, fs, accent, cardBg, cardBorder, textCol, compact);
+            this._renderSingleUnit(currentMode, info, t, fs, accent, cardBg, cardBorder, cardTextCol, compact);
         }
     },
 
     /* ---- Breakdown Cards Mode (Only > 0 parameters get cards) ---- */
 
-    _renderBreakdown: function (info, t, fs, accent, cardBg, cardBorder, textCol, compact) {
+    _renderBreakdown: function (info, t, fs, accent, cardBg, cardBorder, cardTextCol, compact) {
         const cardsBox = new St.BoxLayout({
             vertical: false,
             style_class: 'event-cards-container',
@@ -612,7 +613,7 @@ MyDesklet.prototype = {
                 'font-size:' + Math.max(9, Math.round(fs * 0.78)) + 'px;' +
                 'font-weight:600;' +
                 'opacity:0.85;' +
-                'color:' + textCol + ';' +
+                'color:' + cardTextCol + ';' +
                 'text-align:center;' +
                 'margin-top:2px;';
             card.add_actor(unitLbl);
@@ -625,7 +626,7 @@ MyDesklet.prototype = {
 
     /* ---- Single Unit Mode (Years, Months, Weeks, Days, Hours) ---- */
 
-    _renderSingleUnit: function (mode, info, t, fs, accent, cardBg, cardBorder, textCol, compact) {
+    _renderSingleUnit: function (mode, info, t, fs, accent, cardBg, cardBorder, cardTextCol, compact) {
         const container = new St.BoxLayout({
             vertical: true,
             style_class: 'event-single-container',
@@ -776,7 +777,7 @@ MyDesklet.prototype = {
             'font-size:' + Math.round(fs * 0.95) + 'px;' +
             'font-weight:bold;' +
             'opacity:0.9;' +
-            'color:' + textCol + ';' +
+            'color:' + cardTextCol + ';' +
             'text-align:center;' +
             'margin-top:2px;';
         heroCard.add_actor(unitLbl);
@@ -786,7 +787,7 @@ MyDesklet.prototype = {
             subLbl.style =
                 'font-size:' + Math.round(fs * 0.78) + 'px;' +
                 'opacity:0.65;' +
-                'color:' + textCol + ';' +
+                'color:' + cardTextCol + ';' +
                 'text-align:center;' +
                 'margin-top:4px;';
             heroCard.add_actor(subLbl);

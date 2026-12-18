@@ -25,7 +25,7 @@
 - **Two number formats** — decimal (e.g. `1.5 Ay`) or sub-unit (e.g. `1 Ay 15 Gün`), toggled with the `½` / `▾` icon button.
 - **Quick mode switch** — the `⇋` icon button cycles through the available modes and saves the selection in desklet settings.
 - **Bilingual interface** — Turkish and English labels, with localized month names.
-- **Appearance controls** — compact mode, font size, custom header title, background / card / text / accent / border colors, opacity, border width, corner radius, and a toggle for the outer Cinnamon desklet frame.
+- **Appearance controls** — compact mode, font size, custom header title, background / card / title text / card text / accent / border colors, opacity, border width, corner radius, and a toggle for the outer Cinnamon desklet frame.
 - **Flexible sizing** — the configured width is a minimum only; the desklet grows with its content, so long values never get clipped. You can also drag the right edge, bottom edge or bottom-right corner to resize, and turn the handles off with the *Drag to resize* setting.
 - **Live updates** — settings changes re-render the desklet immediately and the countdown refreshes every 30 seconds.
 - **Clean lifecycle** — timers, idle callbacks and settings bindings are released when the desklet is removed.
