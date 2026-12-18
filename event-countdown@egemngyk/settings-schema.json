@@ -84,8 +84,9 @@
       "keys": [
         "bgColor",
         "cardBgColor",
+        "cardColorMode",
         "textColor",
-        "cardTextMode",
+        "cardTextColor",
         "accentColor",
         "borderColor"
       ]
@@ -202,6 +203,17 @@
     "default": "rgba(255,255,255,0.08)",
     "description": "Card background color"
   },
+  "cardColorMode": {
+    "type": "combobox",
+    "default": "auto",
+    "description": "Card color contrast / Kart rengi kontrastı",
+    "tooltip": "Choose card background colors automatically to contrast with the desklet background, or force a light or dark shade of the card color. The card hue stays the same.",
+    "options": {
+      "Auto": "auto",
+      "Light": "light",
+      "Dark": "dark"
+    }
+  },
   "language": {
     "type": "combobox",
     "default": "tr",
@@ -224,16 +236,11 @@
     "description": "Title text color / Başlık yazı rengi",
     "tooltip": "Color of the desklet title and subtitle, drawn on the desklet background."
   },
-  "cardTextMode": {
-    "type": "combobox",
-    "default": "auto",
-    "description": "Card text contrast / Kart yazı kontrastı",
-    "tooltip": "Choose card labels and detail text as light or dark automatically from the card background, or force Light / Dark. Card background color stays unchanged.",
-    "options": {
-      "Auto": "auto",
-      "Light": "light",
-      "Dark": "dark"
-    }
+  "cardTextColor": {
+    "type": "colorchooser",
+    "default": "rgb(236,238,242)",
+    "description": "Card text color / Kart içi yazı rengi",
+    "tooltip": "Color of the unit and detail labels inside countdown cards, drawn on the card background."
   },
   "opacity": {
     "type": "scale",

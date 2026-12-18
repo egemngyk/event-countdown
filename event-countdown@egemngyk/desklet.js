@@ -17,7 +17,7 @@ const CFG_KEYS = [
     'displayMode', 'useDecimals',
     'language', 'compact',
     'width', 'height', 'dragResize', 'fontSize', 'uiScale',
-    'bgColor', 'cardBgColor', 'textColor', 'cardTextMode', 'accentColor', 'borderColor',
+    'bgColor', 'cardBgColor', 'cardColorMode', 'textColor', 'cardTextColor', 'accentColor', 'borderColor',
     'opacity', 'deskletFrame', 'borderWidth', 'borderRadius',
     'deskletTitle',
 ];
@@ -103,6 +103,56 @@ function readable(fg, bg) {
     const r = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     if (r >= 3.2) return fg;
     return b > 0.4 ? 'rgb(20,20,24)' : 'rgb(245,245,250)';
+}
+function rgbToHsl(p) {
+    const r = p[0] / 255, g = p[1] / 255, b = p[2] / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let h = 0, s = 0;
+    const l = (max + min) / 2;
+    if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+        else if (max === g) h = (b - r) / d + 2;
+        else h = (r - g) / d + 4;
+        h /= 6;
+    }
+    return [h, s, l];
+}
+function hue2rgb(p, q, t) {
+    if (t < 0) t += 1;
+    if (t > 1) t -= 1;
+    if (t < 1 / 6) return p + (q - p) * 6 * t;
+    if (t < 1 / 2) return q;
+    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+    return p;
+}
+function hslToRgb(h, s, l) {
+    if (s === 0) { const v = Math.round(l * 255); return [v, v, v]; }
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    return [Math.round(hue2rgb(p, q, h + 1 / 3) * 255),
+        Math.round(hue2rgb(p, q, h) * 255),
+        Math.round(hue2rgb(p, q, h - 1 / 3) * 255)];
+}
+/* Light or dark shade of the same color (hue preserved). */
+function shadeColor(color, light) {
+    const hsl = rgbToHsl(parseColor(color));
+    const l = light ? Math.max(hsl[2], 0.72) : Math.min(hsl[2], 0.30);
+    const c = hslToRgb(hsl[0], hsl[1], l);
+    return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
+}
+function contrastRatio(a, b) {
+    const la = lum(parseColor(a)), lb = lum(parseColor(b));
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+/* auto: keep the color if it already contrasts, otherwise pick the closer light/dark shade. */
+function contrastColor(base, mode, bg) {
+    if (mode === 'light') return shadeColor(base, true);
+    if (mode === 'dark') return shadeColor(base, false);
+    if (contrastRatio(base, bg) >= 3.2) return base;
+    const light = shadeColor(base, true), dark = shadeColor(base, false);
+    return contrastRatio(light, bg) >= contrastRatio(dark, bg) ? light : dark;
 }
 
 /* ------------------------------------------------------------------ */
@@ -443,14 +493,17 @@ MyDesklet.prototype = {
         const compact = !!this.cfg_compact;
         const fs = Math.max(8, +(this.cfg_fontSize) || 13);
         const accent = this.cfg_accentColor || 'rgb(79,157,222)';
-        const cardBg = this.cfg_cardBgColor || 'rgba(255,255,255,0.08)';
+        const deskletBg = this.cfg_bgColor || 'rgb(28,30,36)';
+        const rawCardBg = this.cfg_cardBgColor || 'rgba(255,255,255,0.08)';
+        const cardColorMode = this.cfg_cardColorMode || 'auto';
+        const flatCardBg = flatten(rawCardBg, deskletBg);
+        const cardBg = cardColorMode === 'light' ? shadeColor(flatCardBg, true)
+            : cardColorMode === 'dark' ? shadeColor(flatCardBg, false)
+                : (parseColor(rawCardBg)[3] < 0.98 || contrastRatio(flatCardBg, deskletBg) >= 3.2
+                    ? rawCardBg : contrastColor(flatCardBg, 'auto', deskletBg));
         const cardBorder = this.cfg_borderColor || 'rgba(255,255,255,0.12)';
         const titleCol = this.cfg_textColor || 'rgb(236,238,242)';
-        const deskletBg = this.cfg_bgColor || 'rgb(28,30,36)';
-        const cardTextMode = this.cfg_cardTextMode || 'auto';
-        const cardTextCol = cardTextMode === 'light' ? 'rgb(245,245,250)'
-            : cardTextMode === 'dark' ? 'rgb(20,20,24)'
-                : readable('rgb(236,238,242)', flatten(cardBg, deskletBg));
+        const cardTextCol = this.cfg_cardTextColor || 'rgb(236,238,242)';
 
         const now = new Date();
         const target = getTargetDate(
