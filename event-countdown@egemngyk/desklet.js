@@ -18,7 +18,7 @@ const CFG_KEYS = [
     'language', 'compact',
     'width', 'height', 'fontSize', 'uiScale',
     'bgColor', 'cardBgColor', 'textColor', 'accentColor', 'borderColor',
-    'opacity', 'borderWidth', 'borderRadius',
+    'opacity', 'deskletFrame', 'borderWidth', 'borderRadius',
     'deskletTitle',
 ];
 
@@ -252,6 +252,14 @@ MyDesklet.prototype = {
         const fg = this.cfg_textColor   || 'rgb(236,238,242)';
         const bc = this.cfg_borderColor || 'rgba(255,255,255,0.15)';
         const pad = compact ? '8px 12px;' : '12px 16px;';
+
+        /* Cinnamon draws its own themed frame around the desklet content (desklet-with-borders).
+         * Clear it inline when the user turns the frame off; restore the theme style when on. */
+        if (this.content) {
+            this.content.style = this.cfg_deskletFrame === false
+                ? 'border:none; border-width:0; background-color:transparent; padding:0; box-shadow:none;'
+                : '';
+        }
 
         this._root.style =
             // No fixed/max width: grow with content, cfg_width is only the floor.

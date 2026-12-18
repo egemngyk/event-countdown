@@ -93,6 +93,7 @@
       "title": "Frame and transparency",
       "keys": [
         "opacity",
+        "deskletFrame",
         "borderWidth",
         "borderRadius"
       ]
@@ -242,6 +243,12 @@
       "%175": 175,
       "%200": 200
     }
+  },
+  "deskletFrame": {
+    "type": "switch",
+    "default": true,
+    "description": "Show desklet frame / Desklet çerçevesini göster",
+    "tooltip": "Show the Cinnamon desklet decoration (border, background and padding) around the countdown. Turn off to remove the outer frame."
   },
   "borderWidth": {
     "type": "spinbutton",
