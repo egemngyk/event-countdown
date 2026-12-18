@@ -16,7 +16,7 @@ const CFG_KEYS = [
     'eventIncludeHour', 'eventHour', 'eventMinute',
     'displayMode', 'useDecimals',
     'language', 'compact',
-    'width', 'height', 'fontSize', 'uiScale',
+    'width', 'height', 'dragResize', 'fontSize', 'uiScale',
     'bgColor', 'cardBgColor', 'textColor', 'accentColor', 'borderColor',
     'opacity', 'deskletFrame', 'borderWidth', 'borderRadius',
     'deskletTitle',
@@ -177,6 +177,10 @@ MyDesklet.prototype = {
         this._cfgIdle    = null;
         this._renderIdle = null;
         this._timer      = null;
+        this._rs         = null;
+        this._rsId       = null;
+        this._rsTimer    = null;
+        this._rsGrab     = false;
 
         try {
             this._setup(metadata, desklet_id);
@@ -232,6 +236,22 @@ MyDesklet.prototype = {
 
     _buildUi: function () {
         this._root = new St.BoxLayout({ vertical: true, style_class: 'event-root' });
+
+        // middle section: content area + right-edge resize handle
+        const mid = new St.BoxLayout({ x_expand: true, y_expand: true });
+        this._body = new St.BoxLayout({ vertical: true, x_expand: true, y_expand: true });
+        mid.add_actor(this._body);
+        mid.add_actor(this._makeHandle('r'));
+        this._root.add_actor(mid);
+
+        // bottom section: bottom-edge handle + bottom-right corner handle
+        const bottom = new St.BoxLayout({ x_expand: true });
+        const hb = this._makeHandle('b');
+        hb.x_expand = true;
+        bottom.add_actor(hb);
+        bottom.add_actor(this._makeHandle('c'));
+        this._root.add_actor(bottom);
+
         this.setContent(this._root);
     },
 
@@ -240,7 +260,110 @@ MyDesklet.prototype = {
         return I18N[lang];
     },
 
+    /* UI scale (%): scales fixed pixel values. */
+    _px: function (n) {
+        const k = Math.max(0.5, Math.min(3, (+this.cfg_uiScale || 100) / 100));
+        return Math.max(1, Math.round(n * k));
+    },
+
+    /* ---------------- drag-to-resize ---------------- */
+
+    /* kind: 'r' right edge (width), 'b' bottom edge (height), 'c' bottom-right corner (both) */
+    _makeHandle: function (kind) {
+        const glyph = kind === 'r' ? '⋮' : (kind === 'b' ? '⋯' : '◢');
+        const idle = kind === 'c' ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.08)';
+        const hover = 'rgba(255,255,255,0.5)';
+        const h = new St.Bin({ reactive: true, track_hover: true, can_focus: false });
+        const lbl = new St.Label({ text: glyph, x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER });
+        const self = this;
+        const paint = function (on) {
+            const enabled = self.cfg_dragResize !== false;
+            if (enabled) h.show(); else h.hide();
+            h.reactive = enabled;
+            const q = self._px.bind(self);
+            const size = kind === 'r' ? 'width:' + q(10) + 'px; margin-left:' + q(2) + 'px;' :
+                kind === 'b' ? 'height:' + q(10) + 'px; margin-top:' + q(2) + 'px;' :
+                    'width:' + q(16) + 'px; height:' + q(10) + 'px; margin-top:' + q(2) + 'px;';
+            h.style = size + ' border-radius:3px; background-color:' + (on ? 'rgba(255,255,255,0.12)' : 'transparent') + ';';
+            lbl.style = 'font-size:' + q(8) + 'px; padding:0; color:' + (on ? hover : idle) + ';';
+        };
+        (this._handleList = this._handleList || []).push(paint);
+        paint(false);
+        h.set_child(lbl);
+        h.connect('notify::hover', function () { if (!this._rs) paint(this.cfg_dragResize !== false && h.hover); }.bind(this));
+        h.connect('button-press-event', function (actor, event) {
+            if (this.cfg_dragResize === false || event.get_button() !== 1) return false;
+            this._startResize(kind, event);
+            return true; // consume the event so the desklet itself isn't dragged
+        }.bind(this));
+        return h;
+    },
+
+    _startResize: function (kind, event) {
+        if (this.cfg_dragResize === false || this._rs) return;
+        const c = event.get_coords();
+        this._rs = { kind: kind, x: c[0], y: c[1], w: this.cfg_width, h: this.cfg_height };
+        // So no events are missed when the pointer leaves the desklet (e.g. over other windows):
+        //  1) grab the pointer, 2) listen for button release on the stage,
+        //  3) read the real position/button state from global.get_pointer() on a timer.
+        try { Clutter.grab_pointer(this._root); this._rsGrab = true; } catch (e) { this._rsGrab = false; }
+        this._rsId = global.stage.connect('captured-event', this._onResizeEvent.bind(this));
+        this._rsTimer = Mainloop.timeout_add(30, this._resizeTick.bind(this));
+    },
+
+    _applyResizePointer: function (px, py) {
+        const rs = this._rs;
+        if (rs.kind === 'r' || rs.kind === 'c')
+            this.cfg_width = Math.max(200, Math.min(2400, Math.round(rs.w + px - rs.x)));
+        if (rs.kind === 'b' || rs.kind === 'c')
+            this.cfg_height = Math.max(100, Math.min(1600, Math.round(rs.h + py - rs.y)));
+        this._applyTheme();
+    },
+
+    _resizeTick: function () {
+        if (!this._rs) { this._rsTimer = null; return false; }
+        try {
+            const p = global.get_pointer(); // [x, y, modifiers]
+            if (!(p[2] & Clutter.ModifierType.BUTTON1_MASK)) { this._rsTimer = null; this._endResize(true); return false; }
+            this._applyResizePointer(p[0], p[1]);
+        } catch (e) { /* ignore */ }
+        return true;
+    },
+
+    _onResizeEvent: function (actor, event) {
+        if (!this._rs) return false;
+        const type = event.type();
+        if (type === Clutter.EventType.MOTION) {
+            const c = event.get_coords();
+            this._applyResizePointer(c[0], c[1]);
+            return true;
+        }
+        if (type === Clutter.EventType.BUTTON_RELEASE) {
+            this._endResize(true);
+            return true;
+        }
+        return false;
+    },
+
+    _endResize: function (save) {
+        if (this._rsTimer) { Mainloop.source_remove(this._rsTimer); this._rsTimer = null; }
+        if (this._rsId) { try { global.stage.disconnect(this._rsId); } catch (e) { /* ignore */ } this._rsId = null; }
+        if (this._rsGrab) { try { Clutter.ungrab_pointer(); } catch (e) { /* ignore */ } this._rsGrab = false; }
+        const was = !!this._rs;
+        this._rs = null;
+        if (was) {
+            if (save) {
+                try {
+                    this.settings.setValue('width', this.cfg_width);
+                    this.settings.setValue('height', this.cfg_height);
+                } catch (e) { global.logError('[event-countdown] could not save size: ' + e); }
+            }
+            this._onCfgChanged();
+        }
+    },
+
     _applyTheme: function () {
+        if (this.cfg_dragResize === false && this._rs) this._endResize(false);
         const compact = !!this.cfg_compact;
         const w  = Math.max(160, +(this.cfg_width)        || (compact ? 280 : 360));
         const h  = Math.max(90,  +(this.cfg_height)       || (compact ? 130 : 180));
@@ -272,13 +395,14 @@ MyDesklet.prototype = {
             'border-radius:'    + br + 'px;' +
             'opacity:'          + op + ';' +
             'padding:'          + pad;
+        (this._handleList || []).forEach(function (h) { h(false); });
     },
 
     /* ---- render ---- */
 
     _render: function () {
-        this._root.get_children().forEach(function (c) {
-            this._root.remove_actor(c);
+        this._body.get_children().forEach(function (c) {
+            this._body.remove_actor(c);
         }, this);
 
         const t = this._t();
@@ -394,7 +518,7 @@ MyDesklet.prototype = {
 
         headerRow.add_actor(btnBox);
 
-        this._root.add_actor(headerRow);
+        this._body.add_actor(headerRow);
 
         // Body: Content based on displayMode
         if (currentMode === 'breakdown') {
@@ -496,7 +620,7 @@ MyDesklet.prototype = {
             cardsBox.add_actor(card);
         });
 
-        this._root.add_actor(cardsBox);
+        this._body.add_actor(cardsBox);
     },
 
     /* ---- Single Unit Mode (Years, Months, Weeks, Days, Hours) ---- */
@@ -669,7 +793,7 @@ MyDesklet.prototype = {
         }
 
         container.add_actor(heroCard);
-        this._root.add_actor(container);
+        this._body.add_actor(container);
     },
 
     /* ---- Mode cycling with "küçük mod tuşu" ---- */
@@ -720,6 +844,7 @@ MyDesklet.prototype = {
     /* ---- lifecycle ---- */
 
     on_desklet_removed: function () {
+        this._endResize(false);
         if (this._timer)      { Mainloop.source_remove(this._timer);      this._timer      = null; }
         if (this._cfgIdle)    { Mainloop.source_remove(this._cfgIdle);    this._cfgIdle    = null; }
         if (this._renderIdle) { Mainloop.source_remove(this._renderIdle); this._renderIdle = null; }

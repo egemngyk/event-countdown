@@ -73,6 +73,7 @@
       "keys": [
         "width",
         "height",
+        "dragResize",
         "fontSize",
         "uiScale"
       ]
@@ -290,6 +291,12 @@
     "step": 10,
     "units": "px",
     "description": "Height"
+  },
+  "dragResize": {
+    "type": "switch",
+    "default": true,
+    "description": "Drag to resize / Sürükleyerek boyutlandır",
+    "tooltip": "Show resize handles on the right edge, bottom edge and bottom-right corner so you can drag to change width and height."
   },
   "borderColor": {
     "type": "colorchooser",
