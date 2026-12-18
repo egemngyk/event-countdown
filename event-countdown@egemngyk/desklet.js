@@ -17,7 +17,7 @@ const CFG_KEYS = [
     'displayMode', 'useDecimals',
     'language', 'compact',
     'width', 'height', 'dragResize', 'fontSize', 'uiScale',
-    'bgColor', 'cardBgColor', 'textColor', 'cardTextColor', 'accentColor', 'borderColor',
+    'bgColor', 'cardBgColor', 'textColor', 'cardTextMode', 'accentColor', 'borderColor',
     'opacity', 'deskletFrame', 'borderWidth', 'borderRadius',
     'deskletTitle',
 ];
@@ -70,6 +70,40 @@ const I18N = {
         monthsShort: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
     }
 };
+
+/* ------------------------------------------------------------------ */
+/* Color helpers                                                      */
+/* ------------------------------------------------------------------ */
+
+function parseColor(c) {
+    let m = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+))?\s*\)/.exec(c || '');
+    if (m) return [+m[1], +m[2], +m[3], m[4] !== undefined ? +m[4] : 1];
+    m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c || '');
+    if (m) return [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16), 1];
+    return [128, 128, 128, 1];
+}
+function rgba(c, a) {
+    const p = parseColor(c);
+    return 'rgba(' + p[0] + ',' + p[1] + ',' + p[2] + ',' + (a === undefined ? p[3] : a) + ')';
+}
+/* Composite a translucent foreground color over an opaque background. */
+function flatten(fg, bg) {
+    const f = parseColor(fg), b = parseColor(bg), a = Math.max(0, Math.min(1, f[3]));
+    return 'rgb(' + Math.round(f[0] * a + b[0] * (1 - a)) + ',' +
+        Math.round(f[1] * a + b[1] * (1 - a)) + ',' +
+        Math.round(f[2] * a + b[2] * (1 - a)) + ')';
+}
+function lum(p) {
+    const f = function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(p[0]) + 0.7152 * f(p[1]) + 0.0722 * f(p[2]);
+}
+/* Falls back to black/white when the chosen color is unreadable on the background. */
+function readable(fg, bg) {
+    const a = lum(parseColor(fg)), b = lum(parseColor(bg));
+    const r = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    if (r >= 3.2) return fg;
+    return b > 0.4 ? 'rgb(20,20,24)' : 'rgb(245,245,250)';
+}
 
 /* ------------------------------------------------------------------ */
 /* Time & Countdown Calculations                                      */
@@ -271,8 +305,6 @@ MyDesklet.prototype = {
     /* kind: 'r' right edge (width), 'b' bottom edge (height), 'c' bottom-right corner (both) */
     _makeHandle: function (kind) {
         const glyph = kind === 'r' ? '⋮' : (kind === 'b' ? '⋯' : '◢');
-        const idle = kind === 'c' ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.08)';
-        const hover = 'rgba(255,255,255,0.5)';
         const h = new St.Bin({ reactive: true, track_hover: true, can_focus: false });
         const lbl = new St.Label({ text: glyph, x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER });
         const self = this;
@@ -281,11 +313,13 @@ MyDesklet.prototype = {
             if (enabled) h.show(); else h.hide();
             h.reactive = enabled;
             const q = self._px.bind(self);
+            /* Match the handle to the desklet background so it stays visible on light and dark themes. */
+            const ink = readable('rgb(245,245,250)', self.cfg_bgColor || 'rgb(28,30,36)');
             const size = kind === 'r' ? 'width:' + q(10) + 'px; margin-left:' + q(2) + 'px;' :
                 kind === 'b' ? 'height:' + q(10) + 'px; margin-top:' + q(2) + 'px;' :
                     'width:' + q(16) + 'px; height:' + q(10) + 'px; margin-top:' + q(2) + 'px;';
-            h.style = size + ' border-radius:3px; background-color:' + (on ? 'rgba(255,255,255,0.12)' : 'transparent') + ';';
-            lbl.style = 'font-size:' + q(8) + 'px; padding:0; color:' + (on ? hover : idle) + ';';
+            h.style = size + ' border-radius:3px; background-color:' + rgba(ink, on ? 0.28 : (kind === 'c' ? 0.18 : 0.10)) + ';';
+            lbl.style = 'font-size:' + q(8) + 'px; padding:0; color:' + rgba(ink, on ? 1 : 0.85) + ';';
         };
         (this._handleList = this._handleList || []).push(paint);
         paint(false);
@@ -412,7 +446,11 @@ MyDesklet.prototype = {
         const cardBg = this.cfg_cardBgColor || 'rgba(255,255,255,0.08)';
         const cardBorder = this.cfg_borderColor || 'rgba(255,255,255,0.12)';
         const titleCol = this.cfg_textColor || 'rgb(236,238,242)';
-        const cardTextCol = this.cfg_cardTextColor || 'rgb(236,238,242)';
+        const deskletBg = this.cfg_bgColor || 'rgb(28,30,36)';
+        const cardTextMode = this.cfg_cardTextMode || 'auto';
+        const cardTextCol = cardTextMode === 'light' ? 'rgb(245,245,250)'
+            : cardTextMode === 'dark' ? 'rgb(20,20,24)'
+                : readable('rgb(236,238,242)', flatten(cardBg, deskletBg));
 
         const now = new Date();
         const target = getTargetDate(
